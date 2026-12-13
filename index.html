@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NXT Blocks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly workshop tool, clear for grade 6-12 students, confident not cute.
+   IDEA: the NXT brick itself — light-grey plastic, dark-grey trim, the orange Enter button.
+   PICTURE: the program stack of chunky coloured blocks, beside a live brick panel with an LCD.
+   COLOUR and TYPE: grey plastic ground, charcoal ink, NXT orange accent; Rubik for blocks, VT323 for the LCD.
+   LAYOUT: palette | workspace | brick panel; stacks to one column under 900px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#e7e6e1,#17191c);--panel:light-dark(#f6f5f2,#22252a);--ws:light-dark(#fbfbf9,#1c1f23);
+ --ink:light-dark(#22252a,#eceae4);--mute:light-dark(#686c73,#9aa0a8);--line:light-dark(#d3d1ca,#33373e);
+ --or:#f28c00;--orD:light-dark(#b56500,#ffae45);
+ --motor:#2f74d9;--sound:#b347bf;--screen:#21985f;--control:#e0901a;--sens:#f2cd45;--sensInk:#3a2f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;background:light-dark(#2a2d33,#0f1113);color:#eceae4}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.2px;margin-right:auto}
+.brand svg{width:30px;height:34px}
+.seg{display:flex;background:#3a3e46;border-radius:12px;padding:3px}
+.seg button{border:0;background:none;color:#cfd2d7;padding:8px 12px;border-radius:9px;min-height:40px;font-weight:500}
+.seg button.on{background:#eceae4;color:#22252a}
+.chip{font-size:13px;padding:6px 10px;border-radius:99px;background:#3a3e46;color:#cfd2d7;white-space:nowrap}
+.chip.ok{background:#1f6b45;color:#e6fff1}.chip.err{background:#8a2a1c;color:#ffe9e4}
+.run{display:flex;gap:8px}
+.big{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+.go{background:var(--or);color:#1d1300}.go:disabled{opacity:.45;cursor:default}
+.halt{background:#d9dbe0;color:#22252a}
+.send{display:flex;gap:0;border-radius:12px;overflow:hidden}
+.send input{width:9.5ch;border:0;background:#3a3e46;color:#eceae4;padding:0 10px;font-size:16px;min-height:44px}
+.send-b{border-radius:0;background:#4f9cf0;color:#081a33}.send-b:disabled{opacity:.45;cursor:default}
+.prog{height:6px;background:#3a3e46;position:fixed;left:0;right:0;top:0;z-index:60;display:none}.prog i{display:block;height:100%;background:#4f9cf0;width:0}
+main{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr) 350px;min-height:0}
+#palette{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 12px 40px}
+#palette h3{font-size:13px;font-weight:700;color:var(--mute);margin:16px 2px 8px;display:flex;align-items:center;gap:8px}
+#palette h3 i{width:12px;height:12px;border-radius:4px;display:inline-block}
+#palette .blk{margin-bottom:6px}
+#palette input,#palette select{pointer-events:none}
+.ptools{display:flex;flex-wrap:wrap;gap:6px}
+.ptools select,.ptools button,.tbtn{border:1px solid var(--line);background:var(--ws);border-radius:10px;min-height:40px;padding:0 10px;font-size:14px}
+.ptools select{flex:1 1 100%}
+#wswrap{overflow:auto;background:var(--ws);background-image:radial-gradient(light-dark(#e1e0da,#2a2e34) 1px,transparent 1px);background-size:22px 22px;padding:20px 22px 120px;position:relative}
+.hat{display:inline-flex;align-items:center;gap:8px;background:var(--or);color:#1d1300;font-weight:700;padding:10px 16px 12px;border-radius:18px 18px 6px 6px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+#root{min-height:calc(100% - 50px);padding-bottom:80px}
+.stack{display:flex;flex-direction:column;align-items:flex-start}
+.blk{--c:var(--control);position:relative;color:#fff;font-weight:500;font-size:14px;max-width:100%}
+.blk>.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--c);padding:8px 12px;border-radius:8px;min-height:44px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);touch-action:none;cursor:grab;user-select:none}
+.stack>.blk{margin-top:3px}
+.blk.c>.row{border-radius:8px 8px 0 8px}
+.blk .mouth{margin-left:18px;border-left:18px solid var(--c);min-height:30px;padding:3px 0 6px 0;position:relative}
+.blk .mouth:empty::after{content:"drop blocks here";color:var(--mute);font-size:12px;padding:6px 10px}
+.blk>.foot,.blk>.else{background:var(--c);min-height:18px;border-radius:0 8px 8px 8px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);width:110px;touch-action:none;cursor:grab}
+.blk>.else{border-radius:0 8px 8px 0;padding:6px 12px;font-weight:700;min-height:32px;width:110px;box-shadow:none}
+.cat-motor{--c:var(--motor)}.cat-sound{--c:var(--sound)}.cat-screen{--c:var(--screen)}.cat-control{--c:var(--control)}
+.blk input,.blk select{background:#fff;color:#1d1f23;border:0;border-radius:99px;padding:4px 9px;font-size:14px;min-height:30px;font-weight:500}
+.blk input[type=number]{width:7ch;text-align:center;-moz-appearance:textfield}
+.blk input[type=text]{width:12ch}
+.cond{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;background:var(--sens);color:var(--sensInk);border-radius:99px;padding:3px 5px 3px 10px;font-weight:500}
+.cond select,.cond input{background:#fffbe8}
+.del{background:rgba(0,0,0,.18);border:0;color:#fff;border-radius:99px;width:28px;height:28px;margin-left:4px;opacity:0;font-size:16px;line-height:1}
+.blk>.row:hover>.del,.del:focus-visible{opacity:1}
+@media(hover:none){.del{opacity:.8}}
+.blk.live>.row{outline:3px solid #fff;box-shadow:0 0 0 6px var(--or)}
+.ind{height:6px;width:160px;border-radius:3px;background:var(--or);margin:3px 0}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;opacity:.92;filter:drop-shadow(0 10px 18px rgba(0,0,0,.3))}
+body.dragging{cursor:grabbing}body.dragging #palette{outline:3px dashed transparent}
+body.dragging #palette.trash{outline-color:#d9442b;outline-offset:-6px;background:light-dark(#fbe8e4,#3a201b)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.tabs button{flex:1;border:0;background:none;min-height:46px;font-weight:500;color:var(--mute);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--or)}
+.pane{padding:16px;display:none}.pane.on{display:block}
+.brick{background:light-dark(#d9d8d2,#2d3036);border-radius:22px;padding:16px;border:2px solid light-dark(#c3c1b9,#3b3f46)}
+.lcd{background:#a9b78e;border:6px solid #5d6068;border-radius:8px;padding:8px 10px;font:22px/1.02 VT323,ui-monospace,monospace;color:#1d2414;height:206px;overflow:hidden;box-shadow:inset 0 0 18px rgba(0,0,0,.2)}
+.lcd div{white-space:pre;height:23px;overflow:hidden}
+.btns{display:flex;justify-content:center;align-items:center;gap:10px;margin:12px 0 2px}
+.btns span{width:30px;height:22px;background:#5d6068;border-radius:6px}.btns b{width:34px;height:34px;border-radius:9px;background:var(--or)}
+h4{margin:18px 0 8px;font-size:13px;color:var(--mute);font-weight:700}
+.ports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ports.s4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--ws);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.card .hd{display:flex;align-items:center;gap:6px;font-weight:700}
+.card .hd em{font-style:normal;background:#5d6068;color:#fff;border-radius:6px;padding:0 7px;font-size:13px}
+.card select{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:34px;font-size:14px;flex:1;padding:0 4px}
+.val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.val small{font-size:12px;color:var(--mute);font-weight:500}
+.card input[type=range]{width:100%;accent-color:var(--or);min-height:30px}
+.press{width:100%;margin-top:6px;min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--panel);font-weight:700}
+.press.on{background:var(--or);border-color:var(--or);color:#1d1300}
+.wheel{width:46px;height:46px;display:block;margin:4px auto 0}
+.mval{text-align:center;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+pre{background:light-dark(#22252a,#111316);color:#e7e5df;border-radius:12px;padding:14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;margin:10px 0}
+.note{font-size:14px;color:var(--mute)}
+.help h3{font-size:16px;margin:18px 0 6px}.help p,.help li{font-size:14.5px}.help ol{padding-left:20px}
+.msg{font-size:13px;padding:8px 16px;background:light-dark(#fff3df,#3a2a12);color:light-dark(#6b3d00,#ffd49a);display:none}
+.msg.on{display:block}
+@media(max-width:900px){
+ main{grid-template-columns:minmax(0,1fr);display:flex;flex-direction:column}
+ #palette{border-right:0;border-bottom:1px solid var(--line);max-height:260px}
+ #wswrap{min-height:60vh}
+ aside{border-left:0;border-top:1px solid var(--line)}
+ .brand{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){.wheel g{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 30 34" aria-hidden="true"><rect x="1" y="1" width="28" height="32" rx="6" fill="#d9d8d2"/><rect x="5" y="5" width="20" height="13" rx="2" fill="#a9b78e" stroke="#5d6068" stroke-width="2"/><rect x="11" y="22" width="8" height="7" rx="2" fill="#f28c00"/></svg>NXT Blocks</div>
+ <div class="seg" role="group" aria-label="Brick connection">
+  <button id="mSim" class="on">Simulator</button><button id="mUsb">USB</button><button id="mBt">Bluetooth</button>
+ </div>
+ <span id="status" class="chip">Simulator</span>
+ <div class="run"><button id="runBtn" class="big go" title="Run live from this computer">▶ Run</button><button id="stopBtn" class="big halt">■ Stop</button></div>
+ <div class="send"><input id="pname" value="Blocks" maxlength="15" aria-label="Program name on the brick" spellcheck="false"><button id="sendBtn" class="big send-b" title="Compile and save the program on the brick, then start it">⬇ Send to NXT</button></div>
+</header>
+<div class="prog" id="prog"><i></i></div>
+<div id="msg" class="msg" role="status"></div>
+<main>
+ <nav id="palette" aria-label="Blocks">
+  <div class="ptools">
+   <select id="examples" aria-label="Load an example"><option value="">Load an example…</option></select>
+   <button id="newBtn">New</button><button id="saveBtn">Save file</button><button id="openBtn">Open file</button>
+   <input id="fileIn" type="file" accept=".json,.nxtb" hidden>
+  </div>
+  <div id="pal"></div>
+ </nav>
+ <section id="wswrap" aria-label="Program">
+  <div class="hat">▶ when program starts</div>
+  <div id="root" class="stack" data-owner="root" data-slot="0"></div>
+ </section>
+ <aside>
+  <div class="tabs" role="tablist"><button data-t="brick" class="on">Brick</button><button data-t="code">NXC code</button><button data-t="help">Help</button></div>
+  <div id="p-brick" class="pane on">
+   <div class="brick"><div class="lcd" id="lcd"></div><div class="btns"><span></span><b></b><span></span></div></div>
+   <p class="note" id="lcdNote">“Show” blocks print here. On a live brick they appear on this screen; in exported NXC code they appear on the brick’s own LCD.</p>
+   <h4>Motors</h4><div class="ports" id="motors"></div>
+   <h4 style="display:flex;align-items:center;gap:8px">Sensors <label id="monWrap" class="note" style="margin-left:auto;display:none;font-weight:400"><input type="checkbox" id="mon" checked> live readings</label></h4>
+   <div class="ports s4" id="sensors"></div>
+   <p class="note" id="simNote">Simulator: press the touch buttons and drag the sliders while a program runs to test it without a robot.</p>
+   <p class="note" id="batt"></p>
+  </div>
+  <div id="p-code" class="pane">
+   <p class="note">The same program as NXC text, for BricxCC or the nbc compiler. It runs on the brick on its own, with no cable.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tbtn" id="copyBtn">Copy code</button><button class="tbtn" id="dlBtn">Download .nxc</button><button class="tbtn" id="rxeBtn">Download .rxe</button></div>
+   <p class="note">You don’t need this to use the robot: <b>Send to NXT</b> builds the brick program (.rxe) for you. The .rxe download is for copying programs with other tools.</p>
+   <pre id="code"></pre>
+  </div>
+  <div id="p-help" class="pane help">
+   <h3>Coding</h3>
+   <p>Drag blocks from the left into the stack under <b>when program starts</b>. Drag a block back to the palette, or press ×, to delete it. Blocks with a mouth (repeat, forever, if) hold other blocks. The highlighted block is the one running.</p>
+   <h3>Default robot ports</h3>
+   <p>Motors B and C drive the wheels, motor A is the arm or extra motor. Sensors use LEGO’s standard ports: touch 1, sound 2, light 3, ultrasonic 4. You can pick any port in a block.</p>
+   <h3>Connect a real NXT</h3>
+   <p id="frameWarn"><b>Open this page as a file on your computer in Chrome or Edge.</b> Browsers only let a page reach USB and Bluetooth ports when it’s open directly, not inside an embedded preview.</p>
+   <ol>
+    <li><b>Bluetooth (best on Windows and Mac):</b> turn on Bluetooth on the NXT, pair it with the computer (passkey <b>1234</b>), then press <b>Bluetooth</b> and choose the NXT’s serial port. On Windows that’s a “Standard Serial over Bluetooth link” COM port; on a Mac it’s named NXT.</li>
+    <li><b>USB:</b> works in Chrome on Chromebooks, Mac and Linux. On Windows, LEGO’s driver holds the brick: install the WinUSB driver with Zadig first. That stops NXT-G and BricxCC seeing the brick over USB until you switch the driver back.</li>
+    <li>Programs run <i>live</i>: the computer sends each command to the brick as it runs, so keep the connection on. For a robot that runs on its own, export the NXC code.</li>
+   </ol>
+   <h3>Send a program to the brick</h3>
+   <p>Connect by USB, type a name (up to 15 letters), and press <b>Send to NXT</b>. The app turns the blocks into a real NXT program, saves it on the brick and starts it. Then you can unplug: the program stays under <b>My Files → Software files</b> and runs from the brick’s menu any time.</p>
+   <p>Sending works over Bluetooth too, just more slowly. <b>Run</b> is still handy for quick tests, because you can watch each block light up as it runs.</p>
+   <p>On the brick, “show” text stays on screen while the program runs. When a program ends, the brick goes back to its menu, so add a <b>wait</b> block at the end if you want to read the screen.</p>
+   <h3>Tips</h3>
+   <p>Light and sound readings are 0–100%. Ultrasonic reads in cm (255 means nothing seen). The colour sensor is the NXT 2.0 one. Motor rotation is in degrees since the last reset.</p>
+  </div>
+ </aside>
+</main>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const h=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const num=(v,lo=-1e9,hi=1e9)=>{v=+v;if(!isFinite(v))v=0;return Math.min(hi,Math.max(lo,v))};
+
+/* ---------- vocabulary ---------- */
+const OUTS=[['A','A'],['B','B'],['C','C'],['AB','A+B'],['BC','B+C'],['AC','A+C'],['ABC','A+B+C']];
+const ONE=[['A','A'],['B','B'],['C','C']];
+const IN=[['1','1'],['2','2'],['3','3'],['4','4']];
+const LINES=[1,2,3,4,5,6,7,8].map(n=>[String(n),String(n)]);
+const NOTES=[['C4',262],['D4',294],['E4',330],['F4',349],['G4',392],['A4',440],['B4',494],['C5',523],['D5',587],['E5',659],['F5',698],['G5',784],['A5',880],['B5',988],['C6',1047]];
+const COLORS=['black','blue','green','yellow','red','white'];
+const KINDS={touch:'touch',light:'light',sound:'sound',ultra:'ultrasonic',color:'color',rot:'motor rotation',timer:'timer'};
+const SHORT={touch:'Touch',light:'Light',sound:'Sound',ultra:'Dist',color:'Color',rot:'Rot',timer:'Timer'};
+const UNIT={light:'%',sound:'%',ultra:'cm',rot:'°',timer:'s'};
+const CDEF={touch:{p:'1',op:'pressed'},light:{p:'3',op:'<',v:50},sound:{p:'2',op:'>',v:60},ultra:{p:'4',op:'<',v:20},color:{p:'3',op:'is',v:'red'},rot:{p:'A',op:'>',v:360},timer:{op:'>',v:5}};
+const F={sel:(k,opts,d)=>({k,t:'sel',opts,d}),num:(k,d,lo,hi,step=1)=>({k,t:'num',d,lo,hi,step}),text:(k,d)=>({k,t:'text',d}),cond:(k,s)=>({k,t:'cond',d:{s,...CDEF[s]}}),read:(k,s)=>({k,t:'read',d:{s,p:CDEF[s].p}})};
+const B={
+ motor_on:{cat:'motor',parts:['run motor',F.sel('ports',OUTS,'BC'),'at power',F.num('power',75,-100,100),'%']},
+ motor_for:{cat:'motor',parts:['run motor',F.sel('ports',OUTS,'BC'),'at power',F.num('power',75,-100,100),'% for',F.num('amount',1,-9999,9999,.1),F.sel('unit',[['rot','rotations'],['deg','degrees'],['sec','seconds']],'rot')]},
+ tank:{cat:'motor',parts:['drive  left',F.sel('lp',ONE,'B'),F.num('l',50,-100,100),'right',F.sel('rp',ONE,'C'),F.num('r',50,-100,100)]},
+ motor_stop:{cat:'motor',parts:['stop motor',F.sel('ports',OUTS,'BC'),'and',F.sel('how',[['brake','brake'],['coast','coast']],'brake')]},
+ reset_rot:{cat:'motor',parts:['reset rotation of motor',F.sel('port',ONE,'A')]},
+ note:{cat:'sound',parts:['play note',F.sel('note',NOTES.map(n=>[n[0],n[0]]),'C5'),'for',F.sel('beats',[['0.25','¼'],['0.5','½'],['1','1'],['2','2']],'0.5'),'beat']},
+ tone:{cat:'sound',parts:['play tone',F.num('freq',440,200,14000),'Hz for',F.num('ms',300,10,10000),'ms']},
+ print:{cat:'screen',parts:['show text',F.text('text','Hello!'),'on line',F.sel('line',LINES,'1')]},
+ printval:{cat:'screen',parts:['show',F.read('r','light'),'on line',F.sel('line',LINES,'2')]},
+ clear:{cat:'screen',parts:['clear screen']},
+ wait:{cat:'control',parts:['wait',F.num('sec',1,0,3600,.1),'seconds']},
+ wait_until:{cat:'control',parts:['wait until',F.cond('c','touch')]},
+ repeat:{cat:'control',parts:['repeat',F.num('n',4,1,9999),'times'],mouths:1},
+ forever:{cat:'control',parts:['forever'],mouths:1},
+ until:{cat:'control',parts:['repeat until',F.cond('c','ultra')],mouths:1},
+ if:{cat:'control',parts:['if',F.cond('c','touch'),'then'],mouths:1},
+ ifelse:{cat:'control',parts:['if',F.cond('c','light'),'then'],mouths:2},
+ reset_timer:{cat:'control',parts:['reset timer']},
+ stop:{cat:'control',parts:['stop program']},
+};
+const CATS=[['motor','Motors'],['sound','Sound'],['screen','Screen'],['control','Control & sensors']];
+const fields=t=>B[t].parts.filter(p=>typeof p!=='string');
+
+/* ---------- model ---------- */
+let nid=0;const id=()=>'b'+(++nid);
+function mk(t,f={},s){const b={id:id(),t,f:{}};for(const fd of fields(t))b.f[fd.k]=typeof fd.d==='object'?{...fd.d}:fd.d;Object.assign(b.f,f);if(B[t].mouths)b.s=s||Array.from({length:B[t].mouths},()=>[]);return b}
+let prog=[];
+function locate(bid,list=prog){for(let i=0;i<list.length;i++){const b=list[i];if(b.id===bid)return{list,i};if(b.s)for(const l of b.s){const r=locate(bid,l);if(r)return r}}return null}
+function findB(bid,list=prog){const r=locate(bid,list);return r&&r.list[r.i]}
+function cleanCond(c,read){const s=c&&KINDS[c.s]&&!(read&&c.s==='timer'&&false)?c.s:'touch';const o={s,...CDEF[s]};if(read){delete o.op;delete o.v}if(c){if(c.p!=null)o.p=String(c.p);if(!read&&c.op!=null)o.op=String(c.op);if(!read&&c.v!=null)o.v=s==='color'?String(c.v):num(c.v)}return o}
+function clean(list){if(!Array.isArray(list))return[];return list.filter(b=>b&&B[b.t]).map(b=>{const n=mk(b.t);for(const fd of fields(b.t)){const v=b.f&&b.f[fd.k];if(v==null)continue;n.f[fd.k]=fd.t==='cond'?cleanCond(v):fd.t==='read'?cleanCond(v,true):String(v)}if(n.s)n.s=n.s.map((_,i)=>clean(b.s&&b.s[i]));return n})}
+
+/* ---------- rendering ---------- */
+function opts(sel,list,val){for(const[v,l]of list){const o=h('option',null,l);o.value=v;sel.append(o)}sel.value=val}
+function condEl(c,read,onChange){
+ const w=h('span','cond');
+ const ks=h('select');opts(ks,Object.entries(KINDS).filter(([k])=>!read||true),c.s);ks.setAttribute('aria-label','sensor');
+ ks.onchange=()=>{const n={s:ks.value,...CDEF[ks.value]};if(read){delete n.op;delete n.v}for(const k in c)delete c[k];Object.assign(c,n);w.replaceWith(condEl(c,read,onChange));onChange()};
+ w.append(ks);
+ if(c.s!=='timer'){const ps=h('select');opts(ps,c.s==='rot'?ONE:IN,c.p);ps.setAttribute('aria-label','port');ps.onchange=()=>{c.p=ps.value;onChange()};w.append(ps)}
+ if(read)return w;
+ const os=h('select');os.setAttribute('aria-label','comparison');
+ if(c.s==='touch')opts(os,[['pressed','is pressed'],['released','is released']],c.op);
+ else if(c.s==='color')opts(os,[['is','is'],['not','is not']],c.op);
+ else opts(os,[['<','<'],['>','>'],['=','=']],c.op);
+ os.onchange=()=>{c.op=os.value;onChange()};w.append(os);
+ if(c.s==='color'){const cs=h('select');opts(cs,COLORS.map(x=>[x,x]),c.v);cs.onchange=()=>{c.v=cs.value;onChange()};w.append(cs)}
+ else if(c.s!=='touch'){const i=h('input');i.type='number';i.value=c.v;i.step='any';i.setAttribute('aria-label','value');i.oninput=()=>{c.v=num(i.value);onChange()};w.append(i,UNIT[c.s])}
+ return w}
+function fieldEl(b,fd){
+ const onChange=()=>changed();
+ if(fd.t==='sel'){const s=h('select');opts(s,fd.opts,b.f[fd.k]);s.onchange=()=>{b.f[fd.k]=s.value;onChange()};return s}
+ if(fd.t==='num'){const i=h('input');i.type='number';i.min=fd.lo;i.max=fd.hi;i.step=fd.step;i.value=b.f[fd.k];i.oninput=()=>{b.f[fd.k]=i.value;onChange()};return i}
+ if(fd.t==='text'){const i=h('input');i.type='text';i.maxLength=16;i.value=b.f[fd.k];i.oninput=()=>{b.f[fd.k]=i.value;onChange()};return i}
+ return condEl(b.f[fd.k],fd.t==='read',onChange)}
+function blockEl(b,inWs){
+ const spec=B[b.t],el=h('div','blk cat-'+spec.cat+(spec.mouths?' c':''));el.dataset.id=b.id;
+ const row=h('div','row');
+ for(const p of spec.parts)row.append(typeof p==='string'?h('span',null,p):fieldEl(b,p));
+ if(inWs){const d=h('button','del','×');d.setAttribute('aria-label','Delete block');d.onclick=()=>{const r=locate(b.id);r.list.splice(r.i,1);renderWs();changed()};row.append(d)}
+ el.append(row);
+ if(spec.mouths){
+  b.s.forEach((list,i)=>{
+   if(i===1)el.append(h('div','else','else'));
+   const m=h('div','stack mouth');m.dataset.owner=b.id;m.dataset.slot=i;
+   for(const c of list)m.append(blockEl(c,inWs));el.append(m)});
+  el.append(h('div','foot'));
+ }
+ const grab=e=>startDrag(e,el,inWs?null:()=>mk(b.t),inWs?b.id:null);
+ for(const g of el.querySelectorAll(':scope>.row,:scope>.foot,:scope>.else'))g.addEventListener('pointerdown',grab);
+ return el}
+function renderPalette(){
+ const pal=$('#pal');pal.textContent='';
+ for(const[cat,name]of CATS){const hd=h('h3');const sw=h('i');sw.style.background=`var(--${cat})`;hd.append(sw,name);pal.append(hd);
+  for(const t in B)if(B[t].cat===cat)pal.append(blockEl(mk(t),false))}}
+function renderWs(){const r=$('#root');r.textContent='';for(const b of prog)r.append(blockEl(b,true))}
+
+/* ---------- drag and drop ---------- */
+let drag=null;const ind=h('div','ind');
+function startDrag(e,el,make,wsId){
+ if(e.button>0||running)return;
+ if(e.target.closest('input,select,button'))return;
+ e.preventDefault();
+ const sx=e.clientX,sy=e.clientY;
+ const move=ev=>{if(!drag){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;begin()}update(ev.clientX,ev.clientY)};
+ const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(drag)finish()};
+ function begin(){
+  const r=el.getBoundingClientRect(),g=el.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';document.body.append(g);
+  let block,origin=null;
+  if(wsId){origin=locate(wsId);block=origin.list.splice(origin.i,1)[0];renderWs()}else block=make();
+  drag={block,origin,g,dx:sx-r.left,dy:sy-r.top,target:null};document.body.classList.add('dragging')}
+ addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function listOf(stack){const o=stack.dataset.owner;return o==='root'?prog:findB(o).s[+stack.dataset.slot]}
+function kids(stack){return[...stack.children].filter(c=>c.classList.contains('blk'))}
+function hit(x,y){
+ const el=document.elementFromPoint(x,y);if(!el)return null;
+ if(el.closest('#palette'))return{del:true};
+ if(!el.closest('#wswrap'))return null;
+ const row=el.closest('#root .row,#root .foot,#root .else');
+ if(row){const blk=row.parentElement,stack=blk.parentElement,i=kids(stack).indexOf(blk);
+  if(row.classList.contains('foot'))return{stack,i:i+1};
+  if(row.classList.contains('else'))return{stack:blk.querySelector(':scope>.mouth[data-slot="1"]'),i:0};
+  const r=row.getBoundingClientRect();if(y<r.top+r.height/2)return{stack,i};
+  const m=blk.querySelector(':scope>.mouth');return m?{stack:m,i:0}:{stack,i:i+1}}
+ const stack=el.closest('#root .stack')||el.closest('#root')||$('#root');
+ const k=kids(stack);let i=k.findIndex(c=>{const r=c.getBoundingClientRect();return y<r.top+r.height/2});if(i<0)i=k.length;return{stack,i}}
+function update(x,y){
+ drag.g.style.transform=`translate(${x-drag.dx}px,${y-drag.dy}px)`;
+ const t=hit(x,y);drag.target=t;
+ $('#palette').classList.toggle('trash',!!(t&&t.del));
+ if(t&&t.stack){t.stack.insertBefore(ind,kids(t.stack)[t.i]||null)}else ind.remove()}
+function finish(){
+ const{block,origin,target,g}=drag;g.remove();ind.remove();document.body.classList.remove('dragging');$('#palette').classList.remove('trash');drag=null;
+ if(target&&target.stack)listOf(target.stack).splice(target.i,0,block);
+ else if(!(target&&target.del)&&origin)origin.list.splice(origin.i,0,block);
+ renderWs();changed()}
+
+/* ---------- sensors used by a program ---------- */
+function scan(list=prog,acc={},bad=[]){
+ for(const b of list){for(const fd of fields(b.t))if(fd.t==='cond'||fd.t==='read'){const c=b.f[fd.k];if(['touch','light','sound','ultra','color'].includes(c.s)){if(acc[c.p]&&acc[c.p]!==c.s)bad.push(c.p);acc[c.p]=c.s}}
+  if(b.s)b.s.forEach(l=>scan(l,acc,bad))}
+ return{acc,bad}}
+
+/* ---------- NXC export ---------- */
+const OUTC=p=>'OUT_'+p;
+const OPC=o=>o==='='?'==':o;
+function condC(c){switch(c.s){
+ case'touch':return`SENSOR_${c.p} == ${c.op==='pressed'?1:0}`;
+ case'light':case'sound':return`SENSOR_${c.p} ${OPC(c.op)} ${num(c.v)}`;
+ case'ultra':return`SensorUS(IN_${c.p}) ${OPC(c.op)} ${num(c.v)}`;
+ case'color':return`Sensor(IN_${c.p}) ${c.op==='is'?'==':'!='} INPUT_${c.v.toUpperCase()}COLOR`;
+ case'rot':return`MotorRotationCount(OUT_${c.p}) ${OPC(c.op)} ${num(c.v)}`;
+ case'timer':return`(CurrentTick() - timer0) ${OPC(c.op)} ${Math.round(num(c.v)*1000)}`}}
+function readC(r){return{touch:`SENSOR_${r.p}`,light:`SENSOR_${r.p}`,sound:`SENSOR_${r.p}`,ultra:`SensorUS(IN_${r.p})`,color:`Sensor(IN_${r.p})`,rot:`MotorRotationCount(OUT_${r.p})`,timer:`(CurrentTick() - timer0) / 1000`}[r.s]}
+const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+function genList(list,d,out){const p='  '.repeat(d);for(const b of list){const f=b.f;switch(b.t){
+ case'motor_on':out.push(`${p}OnFwd(${OUTC(f.ports)}, ${num(f.power,-100,100)});`);break;
+ case'motor_for':{const pw=num(f.power,-100,100),a=num(f.amount);
+  if(f.unit==='sec')out.push(`${p}OnFwd(${OUTC(f.ports)}, ${pw});`,`${p}Wait(${Math.round(a*1000)});`,`${p}Off(${OUTC(f.ports)});`);
+  else out.push(`${p}RotateMotor(${OUTC(f.ports)}, ${pw}, ${Math.round(f.unit==='rot'?a*360:a)});`);break}
+ case'tank':out.push(`${p}OnFwd(OUT_${f.lp}, ${num(f.l,-100,100)});`,`${p}OnFwd(OUT_${f.rp}, ${num(f.r,-100,100)});`);break;
+ case'motor_stop':out.push(`${p}${f.how==='brake'?'Off':'Float'}(${OUTC(f.ports)});`);break;
+ case'reset_rot':out.push(`${p}ResetRotationCount(OUT_${f.port});`);break;
+ case'note':{const fr=NOTES.find(n=>n[0]===f.note)[1],ms=Math.round(num(f.beats)*500);out.push(`${p}PlayTone(${fr}, ${ms});`,`${p}Wait(${ms});`);break}
+ case'tone':{const ms=Math.round(num(f.ms,10,10000));out.push(`${p}PlayTone(${Math.round(num(f.freq,200,14000))}, ${ms});`,`${p}Wait(${ms});`);break}
+ case'print':out.push(`${p}ClearLine(LCD_LINE${f.line});`,`${p}TextOut(0, LCD_LINE${f.line}, "${esc(f.text)}");`);break;
+ case'printval':out.push(`${p}ClearLine(LCD_LINE${f.line});`,`${p}TextOut(0, LCD_LINE${f.line}, "${label(f.r)}:");`,`${p}NumOut(48, LCD_LINE${f.line}, ${readC(f.r)});`);break;
+ case'clear':out.push(`${p}ClearScreen();`);break;
+ case'wait':out.push(`${p}Wait(${Math.round(num(f.sec,0)*1000)});`);break;
+ case'wait_until':out.push(`${p}until (${condC(f.c)}) Wait(10);`);break;
+ case'repeat':out.push(`${p}repeat (${Math.round(num(f.n,1))}) {`);genList(b.s[0],d+1,out);out.push(`${p}}`);break;
+ case'forever':out.push(`${p}while (true) {`);genList(b.s[0],d+1,out);out.push(`${p}}`);break;
+ case'until':out.push(`${p}while (!(${condC(f.c)})) {`);genList(b.s[0],d+1,out);out.push(`${p}}`);break;
+ case'if':out.push(`${p}if (${condC(f.c)}) {`);genList(b.s[0],d+1,out);out.push(`${p}}`);break;
+ case'ifelse':out.push(`${p}if (${condC(f.c)}) {`);genList(b.s[0],d+1,out);out.push(`${p}} else {`);genList(b.s[1],d+1,out);out.push(`${p}}`);break;
+ case'reset_timer':out.push(`${p}timer0 = CurrentTick();`);break;
+ case'stop':out.push(`${p}Stop(true);`);break}}}
+const label=r=>SHORT[r.s]+(r.s==='timer'?'':r.p);
+function nxc(){
+ const{acc,bad}=scan(),o=['// Made with NXT Blocks. Compile with BricxCC or nbc.','','long timer0;','','task main()','{'];
+ if(bad.length)o.push(`  // Warning: port ${[...new Set(bad)].join(', ')} is used for two different sensors.`);
+ const SET={touch:'SetSensorTouch',light:'SetSensorLight',sound:'SetSensorSound',ultra:'SetSensorLowspeed',color:'SetSensorColorFull'};
+ for(const p of Object.keys(acc).sort())o.push(`  ${SET[acc[p]]}(IN_${p});`);
+ o.push('  timer0 = CurrentTick();','');genList(prog,1,o);o.push('}');return o.join('\n')}
+
+/* ---------- native NXT program (.rxe) compiler ----------
+   Builds a LEGO firmware executable (file format v5) straight from the blocks:
+   one clump, static scalars and clusters, byte-array strings with dope vectors. */
+const T={UB:1,SB:2,UW:3,SW:4,UL:5,SL:6},TS={1:1,2:1,3:2,4:2,5:4,6:4};
+const OP={ADD:0x00,SUB:0x01,DIV:0x04,INDEX:0x15,MOV:0x1B,SET:0x1C,NUM2STR:0x1F,JMP:0x25,BRCMP:0x26,SYSCALL:0x28,STOP:0x29,FINCLUMP:0x2A,SETIN:0x30,SETOUT:0x31,GETIN:0x32,GETOUT:0x33,GETTICK:0x35};
+const CC={LT:0,GT:1,LTEQ:2,GTEQ:3,EQ:4,NEQ:5};
+class Rxe{
+ constructor(){this.toc=[];this.st=0;this.arr=[];this.code=[];this.fix=[];this.k=new Map()}
+ al(n){this.st=Math.ceil(this.st/n)*n}
+ sc(t,d=0){this.al(TS[t]);this.toc.push({t,f:d?0:1,o:this.st,d});this.st+=TS[t];return this.toc.length-1}
+ K(t,v){const key=t+':'+v;if(!this.k.has(key))this.k.set(key,this.sc(t,v));return this.k.get(key)}
+ ar(bytes){this.al(2);const i=this.toc.length;this.arr.push(bytes);this.toc.push({t:7,f:0,o:this.st,d:this.arr.length},{t:1,f:1,o:0,sub:1});this.st+=2;return i}
+ cl(n){this.al(4);this.toc.push({t:8,f:0,o:n});return this.toc.length-1}
+ lab(){return{pos:null}}
+ at(l){l.pos=this.code.length}
+ ins(op,args,cc=0){const n=2+2*args.length;if(n>14)throw new Error('instruction too long');this.code.push(n<<12|cc<<8|op,...args)}
+ insV(op,args){this.code.push(0xE000|op,2+2*(args.length+1),...args)}
+ br(cc,l,a,b){const s=this.code.length;this.code.push(0x8000|cc<<8|OP.BRCMP,0,a,b);this.fix.push([s+1,s,l])}
+ jmp(l){const s=this.code.length;this.code.push(0x4000|OP.JMP,0);this.fix.push([s+1,s,l])}
+ bytes(){
+  for(const[w,s,l]of this.fix){if(l.pos==null)throw new Error('missing label');this.code[w]=(l.pos-s)&0xFFFF}
+  if(this.toc.length>16383||this.code.length>65535)throw new Error('Program is too big for the NXT');
+  const staticSize=Math.ceil(this.st/4)*4,sd=[];
+  const le=(a,v,n)=>{for(let i=0;i<n;i++)a.push(v>>>(8*i)&255)};
+  for(const e of this.toc){if(e.sub||e.t===8)continue;if(e.t===7){le(sd,e.d,2);continue}if(!e.f)le(sd,e.d,TS[e.t])}
+  const nDV=1+this.arr.length,offs=[];let pos=10*nDV;
+  for(const a of this.arr){pos=Math.ceil(pos/4)*4;offs.push(pos);pos+=a.length}
+  const dyn=new Array(pos).fill(0),put=(at,v)=>{dyn[at]=v&255;dyn[at+1]=v>>8&255};
+  const dv=(i,o,es,c,link)=>{put(10*i,o);put(10*i+2,es);put(10*i+4,c);put(10*i+6,0xFFFF);put(10*i+8,link)};
+  dv(0,staticSize,10,nDV,0xFFFF);
+  this.arr.forEach((a,i)=>{dv(i+1,staticSize+offs[i],1,a.length,i+2<nDV?i+2:0xFFFF);a.forEach((b,j)=>dyn[offs[i]+j]=b)});
+  const n=this.arr.length,o=[];
+  for(const c of'MindstormsNXT')o.push(c.charCodeAt(0));o.push(0,0,5);
+  for(const v of[this.toc.length,staticSize+dyn.length,staticSize,sd.length+dyn.length,sd.length,dyn.length,n?1:0,n?n:0,staticSize])le(o,v,2);
+  le(o,1,2);le(o,this.code.length,2);
+  for(const e of this.toc){o.push(e.t,e.f);le(o,e.o,2)}
+  o.push(...sd,...dyn);if(o.length%2)o.push(0xFF);
+  o.push(0,0,0,0);
+  for(const w of this.code)le(o,w,2);
+  return new Uint8Array(o)}}
+function compileRxe(){
+ const{acc,bad}=scan();if(bad.length)throw new Error(`Port ${[...new Set(bad)].join(', ')} is used for two different sensors.`);
+ const x=new Rxe(),K=(t,v)=>x.K(t,v);
+ const v=x.sc(T.SL),now=x.sc(T.UL),st=x.sc(T.UL),el=x.sc(T.SL),rs=x.sc(T.UB),ub=x.sc(T.UB),t0=x.sc(T.UL);
+ const P=p=>K(T.UB,p);
+ const wait=ms=>{ms=Math.round(ms);if(ms<=0)return;x.ins(OP.GETTICK,[st]);const L=x.lab();x.at(L);x.ins(OP.GETTICK,[now]);x.ins(OP.SUB,[el,now,st]);x.br(CC.LT,L,el,K(T.SL,ms))};
+ const setout=(p,pairs)=>x.insV(OP.SETOUT,[P(p),...pairs.flat()]);
+ const run=(p,pw,lim=0)=>setout(p,[[2,K(T.SB,Math.round(pw))],[1,K(T.UB,7)],[8,K(T.UB,1)],[6,K(T.UB,0x20)],[7,K(T.SB,0)],[5,K(T.UL,lim)],[0,K(T.UB,lim?0x0F:0x07)]]);
+ const brake=p=>setout(p,[[2,K(T.SB,0)],[1,K(T.UB,7)],[8,K(T.UB,1)],[6,K(T.UB,0x20)],[5,K(T.UL,0)],[0,K(T.UB,0x07)]]);
+ const coast=p=>setout(p,[[2,K(T.SB,0)],[1,K(T.UB,0)],[8,K(T.UB,0)],[6,K(T.UB,0)],[0,K(T.UB,0x03)]]);
+ const ascii=s=>[...String(s)].map(c=>{const n=c.charCodeAt(0);return n>=32&&n<127?n:63});
+ const draw=(text,x0,y,opt=0)=>{const c=x.cl(4);x.sc(T.SB);x.cl(2);x.sc(T.SW,x0);x.sc(T.SW,y);const t=x.ar([...ascii(text),0]);x.sc(T.UL,opt);return{c,t}};
+ let tone=null;
+ const playTone=(fr,ms)=>{if(!tone){const c=x.cl(5);x.sc(T.SB);const f=x.sc(T.UW,440);const d=x.sc(T.UW,100);x.sc(T.UB);x.sc(T.UB,3);tone={c,f,d}}
+  x.ins(OP.SET,[tone.f,fr]);x.ins(OP.SET,[tone.d,ms]);x.ins(OP.SYSCALL,[0x0A,tone.c]);wait(ms)};
+ const us={};
+ const usRead=p=>{
+  if(!us[p]){const w=x.cl(4),wr=x.sc(T.SB);x.sc(T.UB,p);x.ar([0x02,0x42]);x.sc(T.UB,1);
+   const s=x.cl(3),sr=x.sc(T.SB);x.sc(T.UB,p);x.sc(T.UB);
+   const r=x.cl(4),rr=x.sc(T.SB);x.sc(T.UB,p);const rb=x.ar([0]);x.sc(T.UB,1);
+   us[p]={w,wr,s,sr,r,rr,rb,last:x.sc(T.SL,255)}}
+  const u=us[p],D=x.lab(),L=x.lab(),Z=K(T.SB,0);
+  x.ins(OP.SYSCALL,[0x15,u.w]);x.br(CC.NEQ,D,u.wr,Z);
+  x.at(L);x.ins(OP.SYSCALL,[0x17,u.s]);x.br(CC.EQ,L,u.sr,K(T.SB,32));x.br(CC.NEQ,D,u.sr,Z);
+  x.ins(OP.SYSCALL,[0x16,u.r]);x.br(CC.NEQ,D,u.rr,Z);
+  x.ins(OP.INDEX,[ub,u.rb,K(T.UW,0)]);x.ins(OP.MOV,[u.last,ub]);
+  x.at(D);x.ins(OP.MOV,[v,u.last])};
+ const rd=r=>{
+  if(r.s==='timer'){x.ins(OP.GETTICK,[now]);x.ins(OP.SUB,[v,now,t0]);return}
+  if(r.s==='rot'){x.ins(OP.GETOUT,[v,P('ABC'.indexOf(r.p)),14]);return}
+  if(r.s==='ultra'){usRead(+r.p-1);return}
+  x.ins(OP.GETIN,[v,P(+r.p-1),4])};
+ const cond=(c,F)=>{rd(c);
+  if(c.s==='touch')return x.br(CC.NEQ,F,v,K(T.SL,c.op==='pressed'?1:0));
+  if(c.s==='color')return x.br(c.op==='is'?CC.NEQ:CC.EQ,F,v,K(T.SL,COLORS.indexOf(c.v)+1));
+  let n=num(c.v);
+  if(c.s==='timer'){if(c.op==='='){x.ins(OP.DIV,[v,v,K(T.SL,1000)]);n=Math.round(n)}else n=Math.round(n*1000)}else n=Math.round(n);
+  x.br(c.op==='<'?CC.GTEQ:c.op==='>'?CC.LTEQ:CC.NEQ,F,v,K(T.SL,n))};
+ const list=L=>{for(const b of L)stmt(b)};
+ const stmt=b=>{const f=b.f;switch(b.t){
+  case'motor_on':for(const p of pIdx(f.ports))run(p,num(f.power,-100,100));break;
+  case'motor_for':{const ps=pIdx(f.ports);let pw=num(f.power,-100,100),a=num(f.amount);
+   if(f.unit==='sec'){ps.forEach(p=>run(p,pw));wait(a*1000);ps.forEach(brake);break}
+   let deg=Math.round(f.unit==='rot'?a*360:a);if(deg<0){deg=-deg;pw=-pw}if(!deg||!pw)break;
+   ps.forEach(p=>run(p,pw,deg));wait(50);const W=x.lab();x.at(W);
+   for(const p of ps){x.ins(OP.GETOUT,[rs,P(p),6]);x.br(CC.NEQ,W,rs,K(T.UB,0))}
+   ps.forEach(brake);break}
+  case'tank':run('ABC'.indexOf(f.lp),num(f.l,-100,100));run('ABC'.indexOf(f.rp),num(f.r,-100,100));break;
+  case'motor_stop':pIdx(f.ports).forEach(f.how==='brake'?brake:coast);break;
+  case'reset_rot':setout('ABC'.indexOf(f.port),[[0,K(T.UB,0x40)]]);break;
+  case'note':playTone(NOTES.find(n=>n[0]===f.note)[1],Math.round(num(f.beats)*500));break;
+  case'tone':playTone(Math.round(num(f.freq,200,14000)),Math.round(num(f.ms,10,10000)));break;
+  case'print':{const d=draw(String(f.text).slice(0,16).padEnd(16),0,64-8*f.line);x.ins(OP.SYSCALL,[0x0D,d.c]);break}
+  case'printval':{const y=64-8*f.line,a=draw((label(f.r)+':').padEnd(16),0,y);x.ins(OP.SYSCALL,[0x0D,a.c]);
+   rd(f.r);if(f.r.s==='timer')x.ins(OP.DIV,[v,v,K(T.SL,1000)]);
+   const d=draw('',48,y);x.ins(OP.NUM2STR,[d.t,v]);x.ins(OP.SYSCALL,[0x0D,d.c]);break}
+  case'clear':{const d=draw(' ',0,56,1);x.ins(OP.SYSCALL,[0x0D,d.c]);break}
+  case'wait':wait(num(f.sec,0)*1000);break;
+  case'wait_until':{const L=x.lab();x.at(L);cond(f.c,L);break}
+  case'repeat':{const c=x.sc(T.SL),L=x.lab(),E=x.lab();x.ins(OP.MOV,[c,K(T.SL,Math.round(num(f.n,1)))]);x.at(L);x.br(CC.LTEQ,E,c,K(T.SL,0));list(b.s[0]);x.ins(OP.SUB,[c,c,K(T.SL,1)]);x.jmp(L);x.at(E);break}
+  case'forever':{const L=x.lab();x.at(L);list(b.s[0]);x.jmp(L);break}
+  case'until':{const L=x.lab(),B2=x.lab(),E=x.lab();x.at(L);cond(f.c,B2);x.jmp(E);x.at(B2);list(b.s[0]);x.jmp(L);x.at(E);break}
+  case'if':{const E=x.lab();cond(f.c,E);list(b.s[0]);x.at(E);break}
+  case'ifelse':{const El=x.lab(),E=x.lab();cond(f.c,El);list(b.s[0]);x.jmp(E);x.at(El);list(b.s[1]);x.at(E);break}
+  case'reset_timer':x.ins(OP.GETTICK,[t0]);break;
+  case'stop':x.ins(OP.STOP,[K(T.UB,1)]);break}};
+ const TY={touch:[1,0x20],light:[5,0x80],sound:[7,0x80],color:[13,0],ultra:[11,0]};
+ for(const p in acc){x.ins(OP.SETIN,[K(T.UB,TY[acc[p]][0]),P(+p-1),0]);x.ins(OP.SETIN,[K(T.UB,TY[acc[p]][1]),P(+p-1),1])}
+ if(Object.keys(acc).length)wait(300);
+ x.ins(OP.GETTICK,[t0]);
+ list(prog);
+ x.ins(OP.FINCLUMP,[0xFFFF,0xFFFF]);
+ return x.bytes()}
+
+/* ---------- LCD ---------- */
+const lcd=Array(8).fill('');
+function drawLcd(){const e=$('#lcd');e.textContent='';for(const l of lcd)e.append(h('div',null,l.slice(0,16)))}
+
+/* ---------- brick transports ---------- */
+class SerialT{
+ async open(){this.port=await navigator.serial.requestPort();await this.port.open({baudRate:115200});this.w=this.port.writable.getWriter();this.r=this.port.readable.getReader();this.buf=[];this.q=[];this.loop();}
+ async loop(){try{for(;;){const{value,done}=await this.r.read();if(done)break;for(const b of value)this.buf.push(b);
+   while(this.buf.length>=2){const n=this.buf[0]|this.buf[1]<<8;if(this.buf.length<2+n)break;const pk=this.buf.splice(0,2+n).slice(2);const w=this.q[0];if(w&&pk[1]===w.op){this.q.shift();w.res(pk)}}}}catch(e){}if(!this.closing)lost()}
+ async send(bytes,reply){const n=bytes.length;await this.w.write(new Uint8Array([n&255,n>>8,...bytes]));if(!reply)return null;
+  return new Promise((res,rej)=>{const w={op:bytes[1],res:v=>{clearTimeout(w.t);res(v)}};w.t=setTimeout(()=>{const i=this.q.indexOf(w);if(i>=0)this.q.splice(i,1);rej(new Error('The brick stopped answering'))},4000);this.q.push(w)})}
+ async close(){this.closing=true;try{this.r.cancel();this.r.releaseLock();this.w.releaseLock();await this.port.close()}catch(e){}}}
+class UsbT{
+ async open(){this.d=await navigator.usb.requestDevice({filters:[{vendorId:0x0694,productId:0x0002}]});await this.d.open();if(this.d.configuration===null)await this.d.selectConfiguration(1);await this.d.claimInterface(0)}
+ async send(bytes,reply){await this.d.transferOut(1,new Uint8Array(bytes));if(!reply)return null;for(let i=0;i<4;i++){const r=await this.d.transferIn(2,64),a=[...new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength)];if(a[1]===bytes[1])return a}throw new Error('The brick sent an unexpected reply')}
+ async close(){try{await this.d.close()}catch(e){}}}
+
+const SENS_T={touch:[0x01,0x20],light:[0x05,0x80],sound:[0x07,0x80],color:[0x0D,0x00],ultra:[0x0B,0x00]};
+const i32=(a,o)=>a[o]|a[o+1]<<8|a[o+2]<<16|a[o+3]<<24;
+class RealBrick{
+ constructor(t){this.t=t;this.q=Promise.resolve();this.last={}}
+ cmd(bytes,reply=false){const p=this.q.then(()=>this.t.send(bytes,reply));this.q=p.catch(()=>{});return p}
+ out(p,power,mode,reg,run,limit){return this.cmd([0x80,0x04,p,power&255,mode,reg,0,run,limit&255,limit>>8&255,limit>>16&255,limit>>>24&255])}
+ run(p,power,limit=0){return this.out(p,Math.round(power),0x07,0x01,0x20,limit)}
+ brake(p){return this.out(p,0,0x07,0x01,0x20,0)}
+ coast(p){return this.out(p,0,0,0,0,0)}
+ async motor(p){const r=await this.cmd([0x00,0x06,p],true);return{run:r[8],rot:i32(r,21)}}
+ reset(p){return this.cmd([0x80,0x0A,p,0])}
+ tone(f,ms){return this.cmd([0x80,0x03,f&255,f>>8,ms&255,ms>>8])}
+ async setSensor(p,k){if(!SENS_T[k])return;await this.cmd([0x80,0x05,p,...SENS_T[k]]);if(k==='ultra'){await new Promise(r=>setTimeout(r,120));try{await this.us(p)}catch(e){}}}
+ async us(p){
+  const w=await this.cmd([0x00,0x0F,p,2,1,0x02,0x42],true);if(w[2]!==0)return this.last['u'+p]??255;
+  for(let i=0;i<12;i++){const s=await this.cmd([0x00,0x0E,p],true);if(s[2]===0&&s[3]>=1)break;await new Promise(r=>setTimeout(r,8))}
+  const r=await this.cmd([0x00,0x10,p],true);if(r[2]!==0||r[3]<1)return this.last['u'+p]??255;return this.last['u'+p]=r[4]}
+ async read(p,k){if(k==='ultra')return this.us(p);const r=await this.cmd([0x00,0x07,p],true);let v=(r[12]|r[13]<<8);if(v>32767)v-=65536;return v}
+ async battery(){const r=await this.cmd([0x00,0x0B],true);return r[3]|r[4]<<8}
+ async stopProgram(){try{await this.cmd([0x00,0x01],true)}catch(e){}}
+ async upload(name,data,progress){
+  const nm=new Array(20).fill(0);for(let i=0;i<Math.min(19,name.length);i++)nm[i]=name.charCodeAt(i);
+  const fail=(what,c)=>new Error(`${what} (brick error 0x${c.toString(16)})`+(c===0x82||c===0x8E||c===0x83?'. The brick’s memory may be full: delete old files from it.':''));
+  await this.stopProgram();await new Promise(r=>setTimeout(r,150));
+  try{await this.cmd([0x01,0x85,...nm],true)}catch(e){}
+  const n=data.length;let r=await this.cmd([0x01,0x89,...nm,n&255,n>>8&255,n>>16&255,0],true);
+  if(r[2])throw fail('Couldn’t create the file',r[2]);const hd=r[3],CH=58;
+  for(let o=0;o<n;o+=CH){r=await this.cmd([0x01,0x83,hd,...data.slice(o,o+CH)],true);if(r[2]){try{await this.cmd([0x01,0x84,hd],true)}catch(e){}throw fail('Writing the file failed',r[2])}progress&&progress(Math.min(1,(o+CH)/n))}
+  r=await this.cmd([0x01,0x84,hd],true);if(r[2])throw fail('Couldn’t close the file',r[2])}
+ async start(name){const nm=new Array(20).fill(0);for(let i=0;i<Math.min(19,name.length);i++)nm[i]=name.charCodeAt(i);const r=await this.cmd([0x00,0x00,...nm],true);if(r[2])throw new Error(`The brick couldn’t start ${name} (error 0x${r[2].toString(16)}).`+(r[2]===0x87||r[2]===0xFB?' Check the brick shows no “File error”.':''))}}
+
+let actx=null;
+class SimBrick{
+ constructor(){this.m=[0,1,2].map(()=>({power:0,run:0,limit:0,trav:0,rot:0}));this.t=performance.now();
+  this.timer=setInterval(()=>{const now=performance.now(),dt=(now-this.t)/1000;this.t=now;
+   this.m.forEach((m,i)=>{if(m.run&&m.power){let d=m.power*10*dt;if(m.limit&&m.trav+Math.abs(d)>=m.limit){d=Math.sign(d)*(m.limit-m.trav);m.run=0;m.power=0}m.trav+=Math.abs(d);m.rot+=d}showMotor(i,m.rot,m.power)})},20)}
+ async run(p,power,limit=0){Object.assign(this.m[p],{power,run:0x20,limit,trav:0})}
+ async brake(p){Object.assign(this.m[p],{power:0,run:0})}
+ async coast(p){Object.assign(this.m[p],{power:0,run:0})}
+ async motor(p){return{run:this.m[p].run,rot:Math.round(this.m[p].rot)}}
+ async reset(p){this.m[p].rot=0}
+ async tone(f,ms){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+ms/1000)}catch(e){}}
+ async setSensor(){}
+ async read(p,k){const s=sim[p];return k==='touch'?s.touch:k==='light'?s.light:k==='sound'?s.sound:k==='ultra'?s.ultra:k==='color'?s.color:0}
+ async battery(){return null}}
+
+/* ---------- brick panel ---------- */
+const kinds=['none','none','none','none'];
+const sim=[0,1,2,3].map(()=>({touch:0,light:50,sound:20,ultra:100,color:5}));
+const shown=[null,null,null,null];
+function renderMotors(){const m=$('#motors');m.textContent='';
+ ['A','B','C'].forEach((n,i)=>{const c=h('div','card');const hd=h('div','hd');const em=h('em',null,n);hd.append(em,'motor');
+  c.append(hd);c.insertAdjacentHTML('beforeend',`<svg class="wheel" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="22" fill="#3a3e46"/><circle r="15" fill="#d9d8d2"/><g id="wh${i}"><rect x="-2.5" y="-15" width="5" height="30" fill="#f28c00"/><rect x="-15" y="-2.5" width="30" height="5" fill="#f28c00"/></g><circle r="4" fill="#3a3e46"/></svg>`);
+  const v=h('div','mval');v.id='mv'+i;v.textContent='0°';c.append(v);m.append(c)})}
+function showMotor(i,rot,power){const g=document.getElementById('wh'+i);if(g)g.setAttribute('transform',`rotate(${rot%360})`);const v=document.getElementById('mv'+i);if(v)v.textContent=`${Math.round(rot)}°${power?'  ·  '+Math.round(power)+'%':''}`}
+function renderSensors(){const box=$('#sensors');box.textContent='';
+ kinds.forEach((k,i)=>{const c=h('div','card');const hd=h('div','hd');hd.append(h('em',null,String(i+1)));
+  box.append(c);const s=h('select');opts(s,[['none','—'],['touch','touch'],['light','light'],['sound','sound'],['ultra','ultrasonic'],['color','color']],k);s.setAttribute('aria-label','Sensor on port '+(i+1));
+  s.onchange=()=>{kinds[i]=s.value;if(mode!=='sim'&&brick)brick.setSensor(i,s.value).catch(()=>{});renderSensors()};
+  hd.append(s);c.append(hd);
+  const v=h('div','val');v.id='sv'+i;c.append(v);
+  if(mode==='sim'&&k!=='none'){
+   if(k==='touch'){const b=h('button','press'+(sim[i].touch?' on':''),'press');const set=x=>{sim[i].touch=x;b.classList.toggle('on',!!x);showSensor(i,x)};
+    b.onpointerdown=e=>{e.preventDefault();set(1)};b.onpointerup=b.onpointerleave=()=>set(0);b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')set(sim[i].touch?0:1)};c.append(b)}
+   else if(k==='color'){const cs=h('select');opts(cs,COLORS.map((x,j)=>[String(j+1),x]),String(sim[i].color));cs.style.marginTop='6px';cs.style.width='100%';cs.onchange=()=>{sim[i].color=+cs.value;showSensor(i,+cs.value)};c.append(cs)}
+   else{const r=h('input');r.type='range';r.min=0;r.max=k==='ultra'?255:100;r.value=sim[i][k];r.setAttribute('aria-label',k+' value');r.oninput=()=>{sim[i][k]=+r.value;showSensor(i,+r.value)};c.append(r)}
+   showSensor(i,sim[i][k]);
+  }else if(k!=='none')showSensor(i,shown[i]);
+  })}
+function fmt(k,v){if(v==null)return'–';if(k==='touch')return v?'pressed':'released';if(k==='color')return COLORS[v-1]||'none';return v+(UNIT[k]||'')}
+function showSensor(i,v){shown[i]=v;const e=document.getElementById('sv'+i);if(e)e.textContent=fmt(kinds[i],v)}
+
+/* ---------- connection ---------- */
+let mode='sim',brick=new SimBrick(),sbrick=brick;
+const canHw=t=>{try{if(window.top!==window&&document.featurePolicy&&!document.featurePolicy.allowsFeature(t))return false}catch(e){}return t==='serial'?!!navigator.serial:!!navigator.usb};
+function status(t,cls=''){const s=$('#status');s.textContent=t;s.className='chip '+cls}
+function note(t){const m=$('#msg');m.textContent=t||'';m.classList.toggle('on',!!t)}
+function setModeUi(){for(const[b,m]of[['#mSim','sim'],['#mUsb','usb'],['#mBt','bt']])$(b).classList.toggle('on',mode===m);
+ $('#simNote').style.display=mode==='sim'?'':'none';$('#monWrap').style.display=mode==='sim'?'none':'';renderSensors()}
+async function connect(kind){
+ if(running)return;
+ if(!canHw(kind==='usb'?'usb':'serial')){note(`This page can’t reach ${kind==='usb'?'USB':'Bluetooth'} here. Open the NXT Blocks .html file directly in Chrome or Edge on your computer (see Help).`);showTab('help');return}
+ await disconnect(true);
+ const t=kind==='usb'?new UsbT():new SerialT();
+ try{status('Connecting…');await t.open();const b=new RealBrick(t);const mv=await b.battery();
+  brick=b;mode=kind;status(`NXT connected · ${kind==='usb'?'USB':'Bluetooth'}`,'ok');$('#batt').textContent=`Battery ${(mv/1000).toFixed(2)} V`+(mv<6800?' — low, replace or charge soon.':'');note('');
+  for(let i=0;i<4;i++)if(kinds[i]!=='none')await b.setSensor(i,kinds[i]);
+ }catch(e){brick=sbrick;mode='sim';status('Simulator');if(e.name!=='NotFoundError')note('Couldn’t connect: '+e.message+(kind==='usb'?' On Windows, USB needs the WinUSB driver (see Help).':' Check the brick is on, paired and not connected to another program.'));try{await t.close()}catch(_){}}
+ setModeUi()}
+async function disconnect(silent){if(brick&&brick!==sbrick){try{await brick.t.close()}catch(e){}}brick=sbrick;mode='sim';$('#batt').textContent='';if(!silent){status('Simulator');setModeUi()}}
+function lost(){if(mode!=='sim'){stopReq=true;brick=sbrick;mode='sim';status('Connection lost','err');$('#batt').textContent='';setModeUi()}}
+
+/* ---------- interpreter ---------- */
+let running=false,stopReq=false,t0=0;
+class Halt extends Error{}
+const chk=()=>{if(stopReq)throw new Halt()};
+async function sleep(ms){const end=performance.now()+ms;do{chk();await new Promise(r=>setTimeout(r,Math.max(0,Math.min(25,end-performance.now()))))}while(performance.now()<end);chk()}
+const pIdx=s=>[...s].map(c=>'ABC'.indexOf(c));
+async function read(r){if(r.s==='timer')return Math.round((performance.now()-t0)/100)/10;
+ if(r.s==='rot'){const m=await brick.motor('ABC'.indexOf(r.p));return m.rot}
+ const p=+r.p-1,v=await brick.read(p,r.s);showSensor(p,v);return v}
+async function test(c){const v=await read(c);
+ if(c.s==='touch')return c.op==='pressed'?v===1:v===0;
+ if(c.s==='color')return c.op==='is'?v===COLORS.indexOf(c.v)+1:v!==COLORS.indexOf(c.v)+1;
+ const n=num(c.v);return c.op==='<'?v<n:c.op==='>'?v>n:v===n}
+let liveEl=null;
+function mark(bid){if(liveEl)liveEl.classList.remove('live');liveEl=document.querySelector(`#root [data-id="${bid}"]`);if(liveEl)liveEl.classList.add('live')}
+async function runList(list){for(const b of list){chk();mark(b.id);await runB(b)}}
+async function runB(b){const f=b.f;switch(b.t){
+ case'motor_on':for(const p of pIdx(f.ports))await brick.run(p,num(f.power,-100,100));break;
+ case'motor_for':{const ps=pIdx(f.ports);let pw=num(f.power,-100,100),a=num(f.amount);
+  if(f.unit==='sec'){for(const p of ps)await brick.run(p,pw);await sleep(a*1000);for(const p of ps)await brick.brake(p);break}
+  let deg=Math.round(f.unit==='rot'?a*360:a);if(deg<0){deg=-deg;pw=-pw}if(!deg||!pw)break;
+  for(const p of ps)await brick.run(p,pw,deg);
+  const limit=performance.now()+deg/(Math.abs(pw)*4)*1000+2000;await sleep(60);
+  while(performance.now()<limit){const st=await Promise.all(ps.map(p=>brick.motor(p)));ps.forEach((p,j)=>{if(mode!=='sim')showMotor(p,st[j].rot,0)});if(st.every(s=>s.run===0))break;await sleep(30)}
+  for(const p of ps)await brick.brake(p);break}
+ case'tank':await brick.run('ABC'.indexOf(f.lp),num(f.l,-100,100));await brick.run('ABC'.indexOf(f.rp),num(f.r,-100,100));break;
+ case'motor_stop':for(const p of pIdx(f.ports))await(f.how==='brake'?brick.brake(p):brick.coast(p));break;
+ case'reset_rot':await brick.reset('ABC'.indexOf(f.port));break;
+ case'note':{const fr=NOTES.find(n=>n[0]===f.note)[1],ms=Math.round(num(f.beats)*500);await brick.tone(fr,ms);await sleep(ms);break}
+ case'tone':{const ms=Math.round(num(f.ms,10,10000));await brick.tone(Math.round(num(f.freq,200,14000)),ms);await sleep(ms);break}
+ case'print':lcd[+f.line-1]=String(f.text);drawLcd();break;
+ case'printval':{const v=await read(f.r);lcd[+f.line-1]=`${label(f.r)}: ${f.r.s==='color'?fmt('color',v):f.r.s==='touch'?v:v}`;drawLcd();break}
+ case'clear':lcd.fill('');drawLcd();break;
+ case'wait':await sleep(num(f.sec,0)*1000);break;
+ case'wait_until':while(!(await test(f.c)))await sleep(25);break;
+ case'repeat':for(let i=0,n=Math.round(num(f.n,1));i<n;i++){await runList(b.s[0]);mark(b.id);await sleep(0)}break;
+ case'forever':for(;;){await runList(b.s[0]);mark(b.id);await sleep(5)}
+ case'until':while(!(await test(f.c))){await runList(b.s[0]);mark(b.id);await sleep(5)}break;
+ case'if':if(await test(f.c))await runList(b.s[0]);break;
+ case'ifelse':await runList(b.s[(await test(f.c))?0:1]);break;
+ case'reset_timer':t0=performance.now();break;
+ case'stop':throw new Halt()}}
+async function runProgram(){
+ if(running||xfer)return;
+ const{acc,bad}=scan();if(bad.length){note(`Port ${[...new Set(bad)].join(', ')} is used for two different sensors. Pick one sensor per port.`);return}
+ if(!prog.length){note('Drag some blocks under “when program starts” first.');return}
+ note('');running=true;stopReq=false;$('#runBtn').disabled=true;document.body.classList.add('running');
+ try{if(mode==='sim'){actx=actx||new AudioContext()}}catch(e){}
+ try{for(const p in acc){kinds[+p-1]=acc[p];await brick.setSensor(+p-1,acc[p])}renderSensors();
+  lcd.fill('');drawLcd();t0=performance.now();await runList(prog);
+ }catch(e){if(!(e instanceof Halt))note('Program stopped: '+e.message)}
+ finally{try{for(const p of[0,1,2])await brick.coast(p)}catch(e){}
+  if(liveEl)liveEl.classList.remove('live');liveEl=null;running=false;$('#runBtn').disabled=false;document.body.classList.remove('running')}}
+
+/* live sensor monitor */
+setInterval(async()=>{if(mode==='sim'||running||xfer||!$('#mon').checked||monBusy)return;monBusy=true;
+ try{for(let i=0;i<4;i++)if(kinds[i]!=='none')showSensor(i,await brick.read(i,kinds[i]));for(let i=0;i<3;i++){const m=await brick.motor(i);showMotor(i,m.rot,0)}}catch(e){}monBusy=false},450);
+let monBusy=false;
+
+/* ---------- examples ---------- */
+const C=(s,o)=>({s,...CDEF[s],...o});
+const EX={
+ 'Stop at a wall':()=>[mk('print',{text:'Driving...'}),mk('motor_on',{ports:'BC',power:'50'}),mk('wait_until',{c:C('ultra',{v:20})}),mk('motor_stop',{ports:'BC'}),mk('note',{note:'C5'}),mk('note',{note:'G5'}),mk('print',{text:'Wall!',line:'2'})],
+ 'Bump and turn':()=>[mk('forever',{},[[mk('motor_on',{ports:'BC',power:'60'}),mk('wait_until',{c:C('touch')}),mk('tone',{freq:'880',ms:'150'}),mk('motor_for',{ports:'BC',power:'-60',amount:'1'}),mk('motor_for',{ports:'B',power:'60',amount:'0.75'})]])],
+ 'Drive a square':()=>[mk('repeat',{n:'4'},[[mk('motor_for',{ports:'BC',power:'75',amount:'2'}),mk('motor_for',{ports:'B',power:'50',amount:'1.4'})]]),mk('note',{note:'C6',beats:'1'})],
+ 'Line follower':()=>[mk('forever',{},[[mk('ifelse',{c:C('light',{v:45})},[[mk('tank',{l:'50',r:'10'})],[mk('tank',{l:'10',r:'50'})]])]])],
+ 'Sensor display':()=>[mk('forever',{},[[mk('printval',{r:{s:'touch',p:'1'},line:'1'}),mk('printval',{r:{s:'sound',p:'2'},line:'2'}),mk('printval',{r:{s:'light',p:'3'},line:'3'}),mk('printval',{r:{s:'ultra',p:'4'},line:'4'}),mk('printval',{r:{s:'timer'},line:'5'}),mk('wait',{sec:'0.1'})]])],
+ 'Clap to start':()=>[mk('print',{text:'Clap!'}),mk('wait_until',{c:C('sound',{v:70})}),mk('clear'),mk('motor_for',{ports:'BC',power:'80',amount:'3'}),mk('note',{note:'E5'}),mk('note',{note:'C5'})],
+ 'Rotation counter':()=>[mk('reset_rot',{port:'A'}),mk('motor_on',{ports:'A',power:'30'}),mk('wait_until',{c:C('rot',{v:720})}),mk('motor_stop',{ports:'A'}),mk('printval',{r:{s:'rot',p:'A'},line:'1'})],
+};
+for(const n in EX){const o=h('option',null,n);o.value=n;$('#examples').append(o)}
+$('#examples').onchange=e=>{const n=e.target.value;if(!n)return;prog=EX[n]();renderWs();changed(true);e.target.value=''};
+
+/* ---------- save / load ---------- */
+const KEY='nxtblocks.v1';
+function changed(rescan=true){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}$('#code').textContent=nxc();
+ if(rescan&&!running){const{acc}=scan();let ch=false;for(const p in acc)if(kinds[+p-1]!==acc[p]){kinds[+p-1]=acc[p];ch=true;if(mode!=='sim')brick.setSensor(+p-1,acc[p]).catch(()=>{})}if(ch)renderSensors()}}
+function download(name,text,type){try{const a=h('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){}
+ if(window.top!==window)note('Downloads may be blocked in this preview. Your program is kept in this browser automatically; use “Copy code” for NXC.')}
+$('#newBtn').onclick=()=>{if(running)return;prog=[];renderWs();changed()};
+$('#saveBtn').onclick=()=>download('nxt-program.json',JSON.stringify({app:'NXT Blocks',prog},null,1),'application/json');
+$('#openBtn').onclick=()=>$('#fileIn').click();
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());prog=clean(d.prog||d);renderWs();changed();note('')}catch(err){note('That file isn’t an NXT Blocks program.')}e.target.value=''};
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(nxc());$('#copyBtn').textContent='Copied ✓';setTimeout(()=>$('#copyBtn').textContent='Copy code',1500)}catch(e){note('Copy was blocked. Select the code and copy it by hand.')}};
+$('#dlBtn').onclick=()=>download('program.nxc',nxc(),'text/plain');
+
+/* ---------- wiring ---------- */
+function showTab(t){for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.t===t);for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id==='p-'+t)}
+for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>showTab(b.dataset.t);
+$('#runBtn').onclick=runProgram;
+$('#stopBtn').onclick=()=>{stopReq=true;if(!running&&mode!=='sim'&&!xfer){brick.stopProgram();for(const p of[0,1,2])brick.coast(p).catch(()=>{})}};
+let xfer=false;
+const progName=()=>{const n=($('#pname').value||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,15);return n||'Blocks'};
+$('#pname').onchange=()=>{$('#pname').value=progName();try{localStorage.setItem(KEY+'.name',progName())}catch(e){}};
+try{const n=localStorage.getItem(KEY+'.name');if(n)$('#pname').value=n}catch(e){}
+function setBar(f){const b=$('#prog');b.style.display=f==null?'none':'block';b.firstChild.style.width=((f||0)*100)+'%'}
+$('#sendBtn').onclick=async()=>{
+ if(running||xfer)return;
+ if(!prog.length){note('Drag some blocks under “when program starts” first.');return}
+ let data;try{data=compileRxe()}catch(e){note('Can’t build this program: '+e.message);return}
+ if(mode==='sim'){note('Connect the NXT with USB (or Bluetooth) first, then press Send to NXT. Or use Download .rxe in the NXC code tab.');return}
+ const file=progName()+'.rxe';xfer=true;$('#sendBtn').disabled=true;$('#runBtn').disabled=true;note('');
+ try{status('Sending '+file+'…','ok');setBar(0);await brick.upload(file,data,setBar);
+  status('Starting '+file+'…','ok');await brick.start(file);
+  note(`${file} is saved on the brick and running. Find it later under My Files → Software files.`);
+ }catch(e){note('Sending failed: '+e.message)}
+ finally{setBar(null);xfer=false;$('#sendBtn').disabled=false;$('#runBtn').disabled=false;if(mode!=='sim')status(`NXT connected · ${mode==='usb'?'USB':'Bluetooth'}`,'ok')}};
+$('#rxeBtn').onclick=()=>{try{const d=compileRxe();const a=h('a');a.href=URL.createObjectURL(new Blob([d],{type:'application/octet-stream'}));a.download=progName()+'.rxe';document.body.append(a);a.click();setTimeout(()=>a.remove(),500);if(window.top!==window)note('Downloads may be blocked in this preview; open the .html file directly to download.')}catch(e){note('Can’t build this program: '+e.message)}};
+$('#mSim').onclick=()=>{if(!running)disconnect()};
+$('#mUsb').onclick=()=>connect('usb');
+$('#mBt').onclick=()=>connect('bt');
+addEventListener('keydown',e=>{if(e.key==='Escape')stopReq=true});
+if(canHw('serial')||canHw('usb'))$('#frameWarn').style.display='none';
+
+window.NXTBlocks={compileRxe,Rxe,examples:Object.keys(EX),load:n=>{prog=EX[n]();renderWs();changed()}};
+renderPalette();renderMotors();
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+prog=Array.isArray(saved)&&saved.length?clean(saved):EX['Stop at a wall']();
+renderWs();drawLcd();setModeUi();changed();
+}
+</script>
+</body>
+</html>
